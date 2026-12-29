@@ -57,7 +57,13 @@ fi
 
 if [ -n "$IDENTITY" ]; then
     echo "Signing with '$IDENTITY'…"
-    codesign --force --sign "$IDENTITY" --identifier com.vinyl.desktop "$APP"
+    if echo "$IDENTITY" | grep -q "Developer ID"; then
+        # Distribution: hardened runtime plus a timestamp, or Apple won't notarize it.
+        codesign --force --sign "$IDENTITY" --identifier com.vinyl.desktop \
+            --options runtime --timestamp "$APP"
+    else
+        codesign --force --sign "$IDENTITY" --identifier com.vinyl.desktop "$APP"
+    fi
 else
     echo "Ad-hoc signing. Make a 'Vinyl Local' certificate (see the README) if"
     echo "you don't want to re-approve Automation access after every rebuild."

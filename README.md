@@ -23,8 +23,7 @@ You don't need the source code or developer tools — just grab the app:
 1. Download the latest `Vinyl-*-macOS.zip` from the
    [Releases page](https://github.com/aditya8100/Vinyl-macOS/releases/latest).
 2. Unzip it and drag `Vinyl.app` to Applications.
-3. Right-click it and choose **Open** the first time. Vinyl isn't notarized,
-   so macOS asks for confirmation once; afterwards it opens normally.
+3. Open it — macOS asks you to confirm once, and never again.
 4. Approve the Automation prompt for Spotify or Apple Music when it appears.
 
 Requires macOS 14 or later. The download is built for Apple Silicon; on an

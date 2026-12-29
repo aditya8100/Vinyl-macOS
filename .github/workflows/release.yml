@@ -14,8 +14,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Import signing certificate
+        env:
+          CERT_P12_B64: ${{ secrets.MACOS_CERT_P12_B64 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/vinyl-sign.keychain-db"
+          security create-keychain -p actions "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p actions "$KEYCHAIN"
+          echo "$CERT_P12_B64" | base64 --decode > "$RUNNER_TEMP/vinyl-cert.p12"
+          security import "$RUNNER_TEMP/vinyl-cert.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security list-keychains -d user -s "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k actions "$KEYCHAIN"
+
       - name: Build and package
+        env:
+          VINYL_SIGNING_IDENTITY: "Developer ID Application: Aditya Deepak (YRYM347X6P)"
         run: ./package.sh
+
+      - name: Notarize and staple
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_TEAM_ID: "YRYM347X6P"
+        run: |
+          echo '${{ secrets.NOTARY_KEY_P8 }}' > "$RUNNER_TEMP/notary-key.p8"
+          NOTARY_KEY_P8="$RUNNER_TEMP/notary-key.p8" ./notarize.sh
 
       - name: Create GitHub release
         env:
@@ -25,7 +50,7 @@ jobs:
 
           1. Download the zip below and unzip it.
           2. Drag Vinyl.app to Applications.
-          3. Right-click it and choose Open the first time — the app isn't notarized, so macOS asks once.
+          3. Open it — macOS asks you to confirm once, and never again.
           4. Approve Automation access for Spotify or Apple Music when prompted, then pick a scene from the menu bar."
           gh release create "$GITHUB_REF_NAME" Vinyl-*-macOS.zip Vinyl-*-macOS.zip.sha256 \
             --title "Vinyl $GITHUB_REF_NAME for macOS" \
