@@ -14,6 +14,8 @@ macOS only, with no account and nothing to sign into. Vinyl reads both
 players through the scripting dictionaries they already publish, so the only
 permission involved is the macOS Automation prompt, once per player.
 
+![The Listening Room: a turntable on a wooden desk, the album sleeve beside it, lyrics on the wall, and the now-playing track](Resources/screenshot-listening-room.png)
+
 ## Install it
 
 You don't need the source code or developer tools — just grab the app:
