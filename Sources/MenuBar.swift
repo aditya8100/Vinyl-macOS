@@ -83,12 +83,36 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             header.isEnabled = false
             menu.addItem(header)
         }
-        for source in p.denied {
-            let warn = NSMenuItem(title: "Vinyl can't read \(source.title) yet…",
-                                  action: #selector(openAutomationSettings), keyEquivalent: "")
-            warn.target = self
-            warn.image = NSImage(systemSymbolName: "exclamationmark.triangle", accessibilityDescription: nil)
-            menu.addItem(warn)
+        let denied = p.denied.sorted(by: { $0.rawValue < $1.rawValue })
+        let stuck = p.stuckSources
+        if !stuck.isEmpty {
+            // The reset clears our whole Automation decision and re-asks every
+            // denied player, so one item covers all of them.
+            let title = stuck.count == 1
+                ? "Reset \(stuck.first!.title) Permission & Ask Again"
+                : "Reset Permissions & Ask Again"
+            let reset = NSMenuItem(title: title, action: #selector(resetPermissionAndRetry),
+                                   keyEquivalent: "")
+            reset.target = self
+            reset.image = NSImage(systemSymbolName: "exclamationmark.triangle",
+                                  accessibilityDescription: nil)
+            menu.addItem(reset)
+        } else {
+            for source in denied {
+                let it = NSMenuItem(title: "Connect to \(source.title)…",
+                                    action: #selector(connectSource(_:)), keyEquivalent: "")
+                it.target = self
+                it.representedObject = source.rawValue
+                it.image = NSImage(systemSymbolName: "exclamationmark.triangle",
+                                   accessibilityDescription: nil)
+                menu.addItem(it)
+            }
+        }
+        if !denied.isEmpty {
+            let settings = NSMenuItem(title: "Open Automation Settings",
+                                      action: #selector(openAutomationSettings), keyEquivalent: "")
+            settings.target = self
+            menu.addItem(settings)
         }
         menu.addItem(.separator())
 
@@ -242,6 +266,14 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func previousTrack() { PlayerController.shared.send("previous track") }
     @objc private func toggleShuffle() { PlayerController.shared.toggleShuffle() }
     @objc private func cycleRepeat() { PlayerController.shared.cycleRepeat() }
+    @objc private func connectSource(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let source = MusicSource(rawValue: raw) else { return }
+        PlayerController.shared.connectSource(source)
+    }
+    @objc private func resetPermissionAndRetry() {
+        PlayerController.shared.resetAccessAndRetry()
+    }
     @objc private func openAutomationSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
             NSWorkspace.shared.open(url)

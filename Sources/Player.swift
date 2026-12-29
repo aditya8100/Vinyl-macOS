@@ -1,4 +1,5 @@
 import AppKit
+import CoreServices
 import Foundation
 
 // Both players publish a scripting dictionary, so Vinyl reads the current
@@ -19,7 +20,8 @@ final class AppleScriptRunner {
     private var compiled: [String: NSAppleScript] = [:]
 
     /// Returns the script's result, or the Apple Event error number. The one
-    /// worth knowing is -1743: the user said no in the Automation prompt.
+    /// worth knowing is -1743: macOS refused the event, either denied in the
+    /// Automation prompt or never prompted at all.
     func run(_ key: String, _ source: String) -> (NSAppleEventDescriptor?, Int?) {
         let script: NSAppleScript
         if let cached = compiled[key] { script = cached }
@@ -103,6 +105,34 @@ func parseSnapshot(_ text: String, source: MusicSource, sampledAt: TimeInterval)
     return snapshot
 }
 
+/// Asks macOS whether we may send Apple Events to a player, prompting the
+/// user when needed. Unlike running a script, this never touches the player,
+/// so it's safe to call the moment the user picks a source.
+func automationStatus(for bundleID: String, ask: Bool) -> OSStatus {
+    guard let bytes = bundleID.data(using: .utf8), !bytes.isEmpty else { return -1 }
+    var target = AEAddressDesc()
+    let made = bytes.withUnsafeBytes { raw -> OSErr in
+        guard let base = raw.baseAddress else { return -1 }
+        return AECreateDesc(typeApplicationBundleID, base, raw.count, &target)
+    }
+    guard made == noErr else { return OSStatus(made) }
+    defer { AEDisposeDesc(&target) }
+    return AEDeterminePermissionToAutomateTarget(&target, typeWildCard, typeWildCard, ask)
+}
+
+/// The desktop guidance for a player macOS won't let us read. Three states:
+/// never asked (point at the menu action), asked (an entry exists to allow),
+/// and stuck (asked but still refused — the prompt never appeared).
+func permissionNote(for source: MusicSource, asked: Bool, stuck: Bool) -> String {
+    if stuck {
+        return "macOS isn't showing the permission prompt for \(source.title). Choose “Reset & Ask Again” in the Vinyl menu."
+    }
+    if asked {
+        return "Vinyl needs permission to read \(source.title). Allow it in Privacy & Security → Automation."
+    }
+    return "Vinyl needs permission to read \(source.title). Choose “Connect to \(source.title)…” in the Vinyl menu."
+}
+
 /// Watches both players and publishes one playback state, its artwork, and
 /// its lyrics. Polling is the reliable part; the players' own notifications
 /// just make track changes feel immediate.
@@ -113,6 +143,25 @@ final class PlayerController {
     let artwork = ArtworkState()
     private(set) var lyrics: [LyricLine] = []
     private(set) var denied: Set<MusicSource> = []
+    /// Sources we've deliberately prompted for, persisted so a relaunch with
+    /// a standing denial points at Settings (where the entry exists) instead
+    /// of the menu.
+    private var askedSources: Set<MusicSource> {
+        get {
+            Set((UserDefaults.standard.stringArray(forKey: "vinylAskedAutomation") ?? [])
+                .compactMap(MusicSource.init(rawValue:)))
+        }
+        set { UserDefaults.standard.set(newValue.map(\.rawValue), forKey: "vinylAskedAutomation") }
+    }
+    /// When we last asked per source, this launch only. Cleared the moment a
+    /// poll gets through, so only an ask with no success since counts.
+    private var lastAsk: [MusicSource: TimeInterval] = [:]
+    /// Denied even though we asked and the polls since still fail: the system
+    /// prompt never appeared, so Settings has nothing to allow.
+    var stuckSources: Set<MusicSource> {
+        let now = ProcessInfo.processInfo.systemUptime
+        return Set(denied.filter { if let t = lastAsk[$0] { now - t > 15 } else { false } })
+    }
     var demo = false
     /// Set by the app when every desktop is covered, so a hidden wallpaper
     /// isn't asking Spotify how it's doing every second.
@@ -132,8 +181,9 @@ final class PlayerController {
     var currentArt: CGImage { artwork.current ?? defaultArt ?? artwork.previous! }
 
     var idleNote: String? {
-        if let source = denied.first {
-            return "Vinyl needs permission to read \(source.title). You can allow it in Privacy & Security → Automation."
+        if let source = denied.sorted(by: { $0.rawValue < $1.rawValue }).first {
+            return permissionNote(for: source, asked: askedSources.contains(source),
+                                  stuck: stuckSources.contains(source))
         }
         let running = MusicSource.allCases.filter(\.isRunning)
         if running.isEmpty { return "Put a record on in Spotify or Apple Music." }
@@ -154,6 +204,62 @@ final class PlayerController {
         }
         schedule()
         poll()
+        offerFirstAsk()
+    }
+
+    /// First launch with a player already open: explain, then ask, before the
+    /// background polling turns the system prompt into a mystery.
+    private func offerFirstAsk() {
+        guard !demo else { return }
+        let candidates = Settings.shared.sourcePreference.sources.filter {
+            $0.isRunning && !askedSources.contains($0)
+        }
+        if let source = candidates.first { connectSource(source) }
+    }
+
+    /// From the menu, or once at launch: explain what the system prompt is
+    /// for, then trigger it deliberately instead of tripping it from a
+    /// background poll.
+    func connectSource(_ source: MusicSource) {
+        if !askedSources.contains(source) {
+            let alert = NSAlert()
+            alert.messageText = "Connect to \(source.title)?"
+            alert.informativeText = "Vinyl reads the current track from the \(source.title) app on this Mac. macOS will ask for permission next — click OK so the turntable can play."
+            alert.addButton(withTitle: "Connect")
+            alert.addButton(withTitle: "Not Now")
+            NSApp.activate(ignoringOtherApps: true)
+            guard alert.runModal() == .alertFirstButtonReturn else { return }
+        }
+        requestAccess(to: source)
+    }
+
+    func requestAccess(to source: MusicSource) {
+        askedSources.insert(source)
+        lastAsk[source] = ProcessInfo.processInfo.systemUptime
+        queue.async { [weak self] in
+            _ = automationStatus(for: source.bundleID, ask: true)
+            DispatchQueue.main.async { self?.poll() }
+        }
+    }
+
+    /// The prompt never appeared and Settings has nothing to allow, so clear
+    /// our own Automation decision and ask again from scratch. Only Vinyl's
+    /// entry is touched; every other app's permissions are left alone.
+    func resetAccessAndRetry() {
+        let targets = denied.filter(\.isRunning)
+        askedSources.subtract(targets)
+        lastAsk = lastAsk.filter { !targets.contains($0.key) }
+        queue.async { [weak self] in
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            task.arguments = ["reset", "AppleEvents",
+                              Bundle.main.bundleIdentifier ?? "com.vinyl.desktop"]
+            try? task.run()
+            task.waitUntilExit()
+            DispatchQueue.main.async { [weak self] in
+                targets.forEach { self?.requestAccess(to: $0) }
+            }
+        }
     }
 
     private func schedule() {
@@ -193,8 +299,13 @@ final class PlayerController {
             }
             DispatchQueue.main.async {
                 self.polling = false
+                let deniedChanged = self.denied != deniedNow
                 self.denied = deniedNow
+                self.lastAsk = self.lastAsk.filter { deniedNow.contains($0.key) }
                 self.apply(snapshots)
+                // A denial on its own carries no track, so without this the
+                // desktop note would never repaint to show it.
+                if deniedChanged { self.publish() }
             }
         }
     }

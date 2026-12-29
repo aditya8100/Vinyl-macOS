@@ -43,6 +43,19 @@ check("punctuation in titles survives",
       parseSnapshot(separatorsInTitle, source: .music, sampledAt: 0)?.track.title
         == "Song | With Pipes — and dashes")
 
+print("permission notes")
+for source in MusicSource.allCases {
+    check("\(source.rawValue) unasked points at the menu",
+          permissionNote(for: source, asked: false, stuck: false).contains("Connect to \(source.title)"))
+    let askedNote = permissionNote(for: source, asked: true, stuck: false)
+    check("\(source.rawValue) asked points at Automation settings",
+          askedNote.contains("Automation") && !askedNote.contains("Connect to"))
+    check("\(source.rawValue) stuck offers reset",
+          permissionNote(for: source, asked: true, stuck: true).contains("Reset & Ask Again"))
+}
+check("stuck wins over the other states",
+      permissionNote(for: .spotify, asked: false, stuck: true).contains("Reset & Ask Again"))
+
 // The scripts themselves have to compile against the real dictionaries.
 for (name, source) in [("spotify", spotifyScript()), ("music", musicScript())] {
     let script = NSAppleScript(source: source)
