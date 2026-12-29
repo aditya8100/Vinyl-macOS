@@ -20,7 +20,7 @@ mkdir -p "$MACOS" "$RES"
 
 # Build for the machine in front of us, so an Intel Mac works too.
 ARCH="$(uname -m)"
-echo "Compiling for $ARCH…"
+echo "Compiling for $ARCH..."
 swiftc -O -swift-version 5 \
     -target "$ARCH-apple-macosx14.0" \
     -framework AppKit -framework CoreImage -framework ServiceManagement \
@@ -28,8 +28,11 @@ swiftc -O -swift-version 5 \
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
-if [ ! -f "$RES/Vinyl.icns" ] || [ Sources/Icon.swift -nt "$RES/Vinyl.icns" ]; then
-    echo "Drawing the icon…"
+# The icon is committed under Resources/ so a fresh checkout (and CI) never
+# needs the Swift interpreter to build. When Icon.swift changes, the icon is
+# redrawn and the committed copies refreshed — commit those with your change.
+if [ ! -f Resources/Vinyl.icns ] || [ Resources/Vinyl.icns -ot Sources/Icon.swift ]; then
+    echo "Drawing the icon..."
     TMP="$(mktemp -d)"
     Tools/run.sh Sources/main.swift --icon "$TMP/icon.png"
     mkdir -p "$TMP/Vinyl.iconset"
@@ -40,6 +43,11 @@ if [ ! -f "$RES/Vinyl.icns" ] || [ Sources/Icon.swift -nt "$RES/Vinyl.icns" ]; t
     done
     iconutil -c icns "$TMP/Vinyl.iconset" -o "$RES/Vinyl.icns"
     cp "$TMP/icon.png" "$RES/icon.png"
+    cp "$RES/Vinyl.icns" Resources/Vinyl.icns
+    cp "$RES/icon.png" Resources/icon.png
+else
+    cp Resources/Vinyl.icns "$RES/Vinyl.icns"
+    cp Resources/icon.png "$RES/icon.png"
 fi
 
 IDENTITY="${VINYL_SIGNING_IDENTITY:-}"
