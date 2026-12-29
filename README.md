@@ -1,11 +1,12 @@
 # Vinyl for macOS
 
-A turntable on your desktop that plays whatever Spotify or Apple Music is
-playing. The sleeve stands on the desk, the record turns at a real 33⅓, the
-tonearm tracks inward as the song goes, and the last thing you played ends up
-in the stack beside it.
+**Your streams, on wax.** Vinyl puts a turntable on your desktop that plays
+whatever Spotify or Apple Music is playing right now. The sleeve stands on
+the desk, the record spins at a true 33⅓, the tonearm tracks inward as the
+song plays — and when the track changes, the last record lands in the stack
+beside it.
 
-macOS only. There's no account and nothing to sign into. Vinyl reads both
+macOS only, with no account and nothing to sign into. Vinyl reads both
 players through the scripting dictionaries they already publish, so the only
 permission involved is the macOS Automation prompt, once per player.
 
@@ -72,8 +73,8 @@ You need the Command Line Tools and nothing else. There's no Xcode project.
 ```
 
 You need macOS 14 or later. If `swiftc` is missing, `xcode-select --install`
-gets you the Command Line Tools. There's no Xcode project and no dependency
-to fetch; everything is AppKit, Core Image, and the standard library.
+gets you the Command Line Tools. There's no dependency to fetch; everything
+is AppKit, Core Image, and the standard library.
 
 Signing is optional, with one annoyance if you skip it. An ad-hoc signature
 identifies the build rather than the app, so macOS asks again for Automation
