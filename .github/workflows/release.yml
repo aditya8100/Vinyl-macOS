@@ -1,0 +1,32 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and package
+        run: ./package.sh
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Requires macOS 14 or later on Apple Silicon (Intel Macs: build from source with ./build.sh).
+
+          1. Download the zip below and unzip it.
+          2. Drag Vinyl.app to Applications.
+          3. Right-click it and choose Open the first time — the app isn't notarized, so macOS asks once.
+          4. Approve Automation access for Spotify or Apple Music when prompted, then pick a scene from the menu bar."
+          gh release create "$GITHUB_REF_NAME" Vinyl-*-macOS.zip Vinyl-*-macOS.zip.sha256 \
+            --title "Vinyl $GITHUB_REF_NAME for macOS" \
+            --notes "$NOTES"

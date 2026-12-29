@@ -1,0 +1,18 @@
+# Build output — never commit the app bundle or release archives.
+Vinyl.app/
+Vinyl-*-macOS.zip
+Vinyl-*-macOS.zip.sha256
+
+# macOS
+.DS_Store
+
+# Swift / Xcode
+.build/
+DerivedData/
+*.xcodeproj/
+
+# Editors
+*.swp
+*~
+.vscode/
+.idea/
