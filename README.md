@@ -134,4 +134,5 @@ both of those look fine in a PNG while being wrong on the desktop.
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+Copyright © 2026 Aditya Deepak. All rights reserved — see [LICENSE](LICENSE).
+Vinyl is free to download and use; the source is not licensed for reuse.
