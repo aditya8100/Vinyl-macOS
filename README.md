@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Resources/icon.png" width="160" alt="Vinyl app icon: a record on a wooden desk with the tonearm down">
+</p>
+
 # Vinyl for macOS
 
 **Your streams, on wax.** Vinyl puts a turntable on your desktop that plays
