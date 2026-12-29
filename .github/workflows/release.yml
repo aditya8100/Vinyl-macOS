@@ -52,6 +52,8 @@ jobs:
           2. Drag Vinyl.app to Applications.
           3. Open it — macOS asks you to confirm once, and never again.
           4. Approve Automation access for Spotify or Apple Music when prompted, then pick a scene from the menu bar."
-          gh release create "$GITHUB_REF_NAME" Vinyl-*-macOS.zip \
-            --title "Vinyl $GITHUB_REF_NAME for macOS" \
-            --notes "$NOTES"
+          TAG="$GITHUB_REF_NAME"
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --title "Vinyl $TAG for macOS" --notes "$NOTES"
+          fi
+          gh release upload "$TAG" Vinyl-*-macOS.zip --clobber

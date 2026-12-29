@@ -1,0 +1,22 @@
+name: Release watchdog
+
+# GitHub occasionally drops a release job before it ever runs (cancelled
+# with no logs). This re-queues it so a tagged release is fire-and-forget.
+# Bounded: a run gets 4 attempts total, then it's left for a human.
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  rerun:
+    if: ${{ github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 4 }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh run rerun "${{ github.event.workflow_run.id }}" --failed --repo "${{ github.repository }}"
