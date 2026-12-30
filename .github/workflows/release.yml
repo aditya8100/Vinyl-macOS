@@ -48,13 +48,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="Requires macOS 14 or later on Apple Silicon (Intel Macs: build from source with ./build.sh).
-
-          1. Download the zip below and unzip it.
-          2. Drag Vinyl.app to Applications.
-          3. Open it — macOS asks you to confirm once, and never again.
-          4. Approve Automation access for Spotify or Apple Music when prompted, then pick a scene from the menu bar."
           TAG="$GITHUB_REF_NAME"
+          VERSION="${TAG#v}"
+          NOTES="$(sed -n "/^## \[$VERSION\]/,/^## \[/p" CHANGELOG.md | sed -e '1d' -e '${/^## \[/d;}')"
+          if [ -z "$NOTES" ]; then
+            NOTES="See the commit history for what changed."
+          fi
+          NOTES="$NOTES
+
+          Requires macOS 14 or later on Apple Silicon (Intel Macs: build from source with ./build.sh). Download the zip, drag Vinyl.app to Applications, and open it."
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" --title "Vinyl $TAG for macOS" --notes "$NOTES"
           fi
