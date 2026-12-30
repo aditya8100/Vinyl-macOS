@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.3] — 2026-12-29
+## [1.4] — 2026-12-29
 
 - In-app updates via Sparkle: automatic checks plus “Check for Updates…” in
   the menu. This is the last version you have to fetch by hand.
