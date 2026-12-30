@@ -170,6 +170,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         let demo = add(menu, "Preview with Sample Records", #selector(toggleDemo))
         demo.state = p.demo ? .on : .off
+        add(menu, "Check for Updates…", #selector(checkForUpdates))
         add(menu, "About Vinyl", #selector(about))
         add(menu, "Quit Vinyl", #selector(quit), key: "q")
     }
@@ -279,6 +280,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             NSWorkspace.shared.open(url)
         }
     }
+    @objc private func checkForUpdates() { UpdaterController.shared.checkForUpdates() }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func about() {
         let alert = NSAlert()

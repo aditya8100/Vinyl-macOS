@@ -11,6 +11,9 @@ Vinyl-*-macOS.zip.sha256
 DerivedData/
 *.xcodeproj/
 
+# Fetched dependencies (pinned and hashed by build.sh).
+Vendor/
+
 # Editors
 *.swp
 *~

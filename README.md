@@ -70,7 +70,8 @@ resolution your display is.
 
 ## Building it
 
-You need the Command Line Tools and nothing else. There's no Xcode project.
+You need the Command Line Tools and a network connection the first time (to
+fetch Sparkle). There's no Xcode project.
 
 ```sh
 ./build.sh          # builds Vinyl.app here
@@ -78,8 +79,9 @@ You need the Command Line Tools and nothing else. There's no Xcode project.
 ```
 
 You need macOS 14 or later. If `swiftc` is missing, `xcode-select --install`
-gets you the Command Line Tools. There's no dependency to fetch; everything
-is AppKit, Core Image, and the standard library.
+gets you the Command Line Tools. The one dependency is Sparkle for in-app
+updates, which `build.sh` fetches pinned-and-hashed on the first run;
+everything else is AppKit, Core Image, and the standard library.
 
 Signing is optional, with one annoyance if you skip it. An ad-hoc signature
 identifies the build rather than the app, so macOS asks again for Automation

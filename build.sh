@@ -16,7 +16,24 @@ cd "$(dirname "$0")"
 APP="Vinyl.app"
 MACOS="$APP/Contents/MacOS"
 RES="$APP/Contents/Resources"
-mkdir -p "$MACOS" "$RES"
+FRAMEWORKS="$APP/Contents/Frameworks"
+mkdir -p "$MACOS" "$RES" "$FRAMEWORKS"
+
+# Sparkle is the one dependency: in-app updates. Pinned and hashed, fetched
+# once into Vendor/ (gitignored) so repeat builds work fully offline.
+SPARKLE_VERSION="2.11.1"
+SPARKLE_SHA="d1ab0b72bb04127d1bc3c530a65521a69399149c772d18937e4b5a18a73ade98"
+SPARKLE_DIR="Vendor/sparkle"
+if [ ! -d "$SPARKLE_DIR/Sparkle.framework" ]; then
+    echo "Fetching Sparkle $SPARKLE_VERSION..."
+    mkdir -p Vendor
+    curl -fsSL -o Vendor/sparkle.tar.xz \
+        "https://github.com/sparkle-project/Sparkle/releases/download/$SPARKLE_VERSION/Sparkle-$SPARKLE_VERSION.tar.xz"
+    echo "$SPARKLE_SHA  Vendor/sparkle.tar.xz" | shasum -a 256 -c -
+    mkdir -p "$SPARKLE_DIR"
+    tar -xf Vendor/sparkle.tar.xz -C "$SPARKLE_DIR"
+    rm Vendor/sparkle.tar.xz
+fi
 
 # Build for the machine in front of us, so an Intel Mac works too.
 ARCH="$(uname -m)"
@@ -24,7 +41,12 @@ echo "Compiling for $ARCH..."
 swiftc -O -swift-version 5 \
     -target "$ARCH-apple-macosx14.0" \
     -framework AppKit -framework CoreImage -framework ServiceManagement \
+    -F "$SPARKLE_DIR" -framework Sparkle \
+    -Xlinker -rpath -Xlinker "@executable_path/../Frameworks" \
     Sources/*.swift -o "$MACOS/Vinyl"
+
+rm -rf "$FRAMEWORKS/Sparkle.framework"
+cp -R "$SPARKLE_DIR/Sparkle.framework" "$FRAMEWORKS/"
 
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 
@@ -54,6 +76,19 @@ IDENTITY="${VINYL_SIGNING_IDENTITY:-}"
 if [ -z "$IDENTITY" ] && security find-identity -v -p codesigning 2>/dev/null | grep -q "Vinyl Local"; then
     IDENTITY="Vinyl Local"
 fi
+
+# Nested code signs inside-out with the same identity: Sparkle's helpers,
+# then the framework, then the app itself below.
+NESTED_IDENTITY="${IDENTITY:--}"
+if echo "$IDENTITY" | grep -q "Developer ID"; then
+    NESTED_FLAGS="--options runtime --timestamp"
+else
+    NESTED_FLAGS=""
+fi
+find "$FRAMEWORKS" -name "*.xpc" -exec codesign --force --sign "$NESTED_IDENTITY" $NESTED_FLAGS {} \;
+codesign --force --sign "$NESTED_IDENTITY" $NESTED_FLAGS "$FRAMEWORKS/Sparkle.framework/Versions/B/Autoupdate"
+codesign --force --sign "$NESTED_IDENTITY" $NESTED_FLAGS "$FRAMEWORKS/Sparkle.framework/Versions/B/Updater.app"
+codesign --force --sign "$NESTED_IDENTITY" $NESTED_FLAGS "$FRAMEWORKS/Sparkle.framework"
 
 if [ -n "$IDENTITY" ]; then
     echo "Signing with '$IDENTITY'…"

@@ -1,7 +1,8 @@
 # Handoff: Vinyl
 
-Vinyl is a macOS menu-bar app (~5,200 lines of Swift, no dependencies, no
-Xcode project) that paints a turntable on the desktop and plays whatever the
+Vinyl is a macOS menu-bar app (~5,400 lines of Swift, no Xcode project, one
+dependency: Sparkle for in-app updates) that paints a turntable on the
+desktop and plays whatever the
 Spotify or Apple Music desktop app is playing. The user-facing description
 and build instructions are in `README.md`; this file is the part you need
 before changing code.
@@ -19,7 +20,8 @@ chosen entry point and runs it through the Swift interpreter, because
 `swift` only executes one file. Two consequences worth remembering: file-scope
 `private` names share one file under the harness, so keep them unique, and a
 cold interpreter run takes tens of seconds to compile while the real build
-takes about fifteen.
+takes about fifteen. The harness links the same `Vendor/sparkle` checkout as
+the real build, so run `./build.sh` once on a fresh clone to fetch it.
 
 To see the scenes without playing anything, use `--demo --window`, or render
 PNGs with `Tools/render/main.swift`.

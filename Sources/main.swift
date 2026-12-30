@@ -65,6 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSApp.setActivationPolicy(.accessory)
         }
         menuBar.install()
+        UpdaterController.shared.start()
         desktop.start()
         PlayerController.shared.start()
     }

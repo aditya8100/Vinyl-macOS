@@ -13,4 +13,9 @@ for f in Sources/*.swift; do
   [ "$f" = "Sources/main.swift" ] || cat "$f"
 done > "$TMP"
 cat "$ENTRY" >> "$TMP"
-exec swift -O -swift-version 5 "$TMP" "$@"
+if [ ! -d Vendor/sparkle/Sparkle.framework ]; then
+  echo "Vendor/sparkle is missing — run ./build.sh once to fetch Sparkle." >&2
+  exit 1
+fi
+exec swift -O -swift-version 5 -F "$PWD/Vendor/sparkle" -framework Sparkle \
+  -Xlinker -rpath -Xlinker "$PWD/Vendor/sparkle" "$TMP" "$@"

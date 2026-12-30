@@ -56,6 +56,12 @@ for source in MusicSource.allCases {
 check("stuck wins over the other states",
       permissionNote(for: .spotify, asked: false, stuck: true).contains("Reset & Ask Again"))
 
+print("updater menu")
+let probeMenu = NSMenu()
+MenuBarController().menuNeedsUpdate(probeMenu)
+check("menu offers update checks",
+      probeMenu.items.contains { $0.title == "Check for Updates…" })
+
 // The scripts themselves have to compile against the real dictionaries.
 for (name, source) in [("spotify", spotifyScript()), ("music", musicScript())] {
     let script = NSAppleScript(source: source)
