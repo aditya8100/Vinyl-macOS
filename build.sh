@@ -59,8 +59,10 @@ if [ -n "$IDENTITY" ]; then
     echo "Signing with '$IDENTITY'…"
     if echo "$IDENTITY" | grep -q "Developer ID"; then
         # Distribution: hardened runtime plus a timestamp, or Apple won't notarize it.
+        # The entitlement travels with it: without automation.apple-events the
+        # hardened runtime refuses every Apple Event with -1743 and no prompt.
         codesign --force --sign "$IDENTITY" --identifier com.vinyl.desktop \
-            --options runtime --timestamp "$APP"
+            --options runtime --timestamp --entitlements Resources/Vinyl.entitlements "$APP"
     else
         codesign --force --sign "$IDENTITY" --identifier com.vinyl.desktop "$APP"
     fi
